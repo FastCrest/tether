@@ -91,6 +91,12 @@ def _validate_config(cfg: FinetuneConfig) -> list[str]:
         errs.append(
             f"precision must be bf16 or fp32; got {cfg.precision!r}"
         )
+    elif not is_distill and cfg.precision != "bf16":
+        errs.append(
+            f"precision={cfg.precision!r} is not supported for v0.3 LeRobot "
+            "fine-tune (lerobot-train uses the policy config's precision; "
+            "use phase='distill' / `tether distill --precision` for distillation)"
+        )
     return errs
 
 
@@ -141,9 +147,12 @@ def _build_lerobot_command(cfg: FinetuneConfig) -> list[str]:
     checkpoint path; LeRobot loads the policy type from that checkpoint's
     config. From-scratch commands select the policy only by type.
 
-    cfg.precision is intentionally NOT passed through — lerobot 0.5.1
-    doesn't expose a top-level precision flag; it's baked into the
-    policy config. v0.5 will add per-policy precision overrides.
+    cfg.precision is not passed through — lerobot 0.5.1 doesn't expose a
+    top-level precision flag (it's baked into the policy config). The CLI
+    rejects explicit ``--precision`` on ``tether finetune``, and
+    ``_validate_config`` rejects non-default precision for ``phase='train'``
+    rather than silently ignoring it. v0.5 will add per-policy precision
+    overrides.
     """
     from tether.finetune.local_dataset import validate_local_config
     validate_local_config(cfg)

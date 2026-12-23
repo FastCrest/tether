@@ -88,8 +88,11 @@ def finetune_command(
         help="LoRA rank. Default 32; VLAs need higher rank than LLMs "
              "(LoRA-SP arxiv 2603.07404). Bump to 64 for GR00T's DiT.",
     ),
-    precision: str = typer.Option(
-        "bf16", "--precision", help="bf16 | fp32"
+    precision: str | None = typer.Option(
+        None,
+        "--precision",
+        help="Not supported for v0.3 LeRobot fine-tune (precision comes from "
+             "the policy config; use `tether distill --precision` for distillation).",
     ),
     seed: int = typer.Option(42, "--seed"),
     target: str = typer.Option(
@@ -147,6 +150,14 @@ def finetune_command(
     from tether.finetune.config import FinetuneConfig
     from tether.finetune.run import run_finetune
 
+    if precision is not None:
+        raise typer.BadParameter(
+            "--precision is not supported for v0.3 LeRobot fine-tune "
+            "(lerobot-train uses the precision defined in the policy config; "
+            "use `tether distill --precision` for distillation).",
+            param_hint="--precision",
+        )
+
     try:
         expected_features = json.loads(dataset_features)
     except ValueError as exc:
@@ -171,7 +182,6 @@ def finetune_command(
         policy=policy,
         chunk_size=chunk_size,
         lora_rank=lora_rank,
-        precision=precision,
         seed=seed,
         target=target,
         skip_export=skip_export,
