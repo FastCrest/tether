@@ -110,6 +110,29 @@ class TestConfigValidation:
         )
         assert any("precision" in e for e in _validate_config(cfg))
 
+    def test_finetune_non_default_precision_rejected(self, tmp_path):
+        cfg = FinetuneConfig(
+            base="lerobot/smolvla_base",
+            dataset="lerobot/libero",
+            output=tmp_path,
+            precision="fp32",
+        )
+        errs = _validate_config(cfg)
+        assert any("not supported" in e and "precision" in e for e in errs)
+
+    def test_distill_fp32_precision_accepted(self, tmp_path):
+        cfg = FinetuneConfig(
+            base="",
+            dataset="lerobot/libero",
+            output=tmp_path,
+            mode="full",
+            phase="distill",
+            teacher_export=str(tmp_path / "teacher"),
+            precision="fp32",
+        )
+        errs = _validate_config(cfg)
+        assert not any("precision" in e for e in errs)
+
 
 class TestLerobotCommandBuild:
     def test_basic_command_shape(self, tmp_path):
@@ -417,3 +440,30 @@ class TestCliWiring:
         assert "base" in result.output.lower()
         assert "dataset" in result.output.lower()
         assert "output" in result.output.lower()
+
+    @pytest.mark.parametrize("precision_value", ["bf16", "fp32"])
+    def test_finetune_cli_rejects_precision_flag(self, tmp_path, precision_value):
+        from typer.testing import CliRunner
+
+        from tether.cli import app as cli_app
+
+        runner = CliRunner()
+        result = runner.invoke(
+            cli_app,
+            [
+                "finetune",
+                "--base",
+                "lerobot/smolvla_base",
+                "--dataset",
+                "lerobot/libero",
+                "--output",
+                str(tmp_path / "out"),
+                "--precision",
+                precision_value,
+            ],
+            terminal_width=300,
+            env={"COLUMNS": "300"},
+        )
+        assert result.exit_code != 0
+        assert "not supported" in result.output.lower()
+        assert "precision" in result.output.lower()
